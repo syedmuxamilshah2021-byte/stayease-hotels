@@ -136,6 +136,10 @@ app.patch('/api/admin/bookings/:id', adminOnly, (req, res) => {
   if (!bk) return res.status(404).json({ error: 'Booking not found' });
   const status = req.body && req.body.status;
   if (!STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid status' });
+  // Re-activating a booking must not overlap another active one
+  if (ACTIVE.includes(status) && !ACTIVE.includes(bk.status) && !isFree(bk.roomId, bk.checkIn, bk.checkOut, bk.id)) {
+    return res.status(409).json({ error: 'This room is already booked for those dates' });
+  }
   bk.status = status;
   save();
   res.json(bk);

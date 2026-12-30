@@ -145,5 +145,27 @@ app.patch('/api/admin/bookings/:id', adminOnly, (req, res) => {
   res.json(bk);
 });
 
+app.post('/api/table-reservations', (req, res) => {
+  const b = req.body || {};
+  const err = missing(b, ['name', 'phone', 'date', 'time', 'people', 'restaurant']);
+  if (err) return res.status(400).json({ error: err });
+  if (!isPhone(b.phone)) return res.status(400).json({ error: 'Please enter a valid phone number' });
+  const people = Math.floor(Number(b.people));
+  if (!(people >= 1 && people <= 20)) return res.status(400).json({ error: 'Tables are available for 1 to 20 people' });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date) || b.date < todayStr()) return res.status(400).json({ error: 'Please choose today or a later date' });
+  if (!/^\d{2}:\d{2}$/.test(b.time)) return res.status(400).json({ error: 'Please choose a time' });
+  const data = db();
+  data.tables = data.tables || [];
+  const t = {
+    id: id('TB'), name: clean(b.name, 80), phone: clean(b.phone, 20), restaurant: clean(b.restaurant, 40),
+    date: b.date, time: b.time, people, notes: clean(b.notes, 300), createdAt: new Date().toISOString(),
+  };
+  data.tables.unshift(t);
+  save();
+  res.status(201).json(t);
+});
+
+app.get('/api/admin/tables', adminOnly, (req, res) => res.json(db().tables || []));
+
 mountContact(app);
 start(app, 'StayEase Hotels');

@@ -1,19 +1,26 @@
 /* StayEase Hotels - page logic */
 (function () {
-  const { api, toast, esc, money, param, handleForm, fmtDate, adminPanel, isoDate, statCards } = window.App;
+  const { api, toast, esc, money, param, handleForm, fmtDate, adminPanel, isoDate, statCards, img, icon } = window.App;
+
+  const dateQuery = () => {
+    const a = param('checkIn'), b = param('checkOut');
+    return a && b ? `&checkIn=${encodeURIComponent(a)}&checkOut=${encodeURIComponent(b)}` : '';
+  };
 
   function roomCard(r) {
     return `
-      <div class="card card-hover">
-        <div class="card-media">${r.emoji}</div>
-        <span class="badge">${esc(r.view)}</span> <span class="badge badge-gray">Up to ${r.capacity} guests</span>
-        <h3 style="margin-top:10px">${esc(r.name)}</h3>
-        <p class="muted" style="font-size:.9rem">${esc(r.bed)} · ${esc(r.size)}</p>
+      <article class="card card-hover room-card">
+        <a class="card-media" href="/room?id=${encodeURIComponent(r.id)}${dateQuery()}">
+          <img src="${img(r.image, 700)}" alt="${esc(r.name)}" loading="lazy">
+          <span class="tag badge badge-dark">${esc(r.view)}</span>
+        </a>
+        <h3><a href="/room?id=${encodeURIComponent(r.id)}${dateQuery()}">${esc(r.name)}</a></h3>
+        <div class="meta"><span>${icon('users')} Up to ${r.capacity}</span><span>${icon('bed')} ${esc(r.bed)}</span><span>${icon('layout')} ${esc(r.size)}</span></div>
         <div class="card-row">
-          <span><span class="price">${money(r.price)}</span><span class="muted"> / night</span></span>
-          <a class="btn btn-sm" href="/room?id=${encodeURIComponent(r.id)}">View &amp; Book</a>
+          <span class="price">${money(r.price)} <small>/ night</small></span>
+          <a class="btn btn-sm" href="/room?id=${encodeURIComponent(r.id)}${dateQuery()}">View &amp; book</a>
         </div>
-      </div>`;
+      </article>`;
   }
 
   async function fillRooms(grid, query) {
@@ -27,8 +34,16 @@
 
   function initHome() {
     fillRooms(document.getElementById('featuredRooms'), '?maxPrice=30000');
+    const qIn = document.getElementById('qIn'), qOut = document.getElementById('qOut');
+    const t = new Date();
+    qIn.min = isoDate(t); qIn.value = isoDate(t);
+    qOut.min = isoDate(new Date(t.getTime() + 86400000)); qOut.value = isoDate(new Date(t.getTime() + 2 * 86400000));
+    qIn.addEventListener('change', () => {
+      const n = new Date(qIn.value + 'T00:00:00'); n.setDate(n.getDate() + 1);
+      qOut.min = isoDate(n); if (qOut.value <= qIn.value) qOut.value = isoDate(n);
+    });
     handleForm(document.getElementById('quickSearch'), async (d) => {
-      location.href = `/rooms?guests=${encodeURIComponent(d.guests)}&maxPrice=${encodeURIComponent(d.maxPrice)}`;
+      location.href = `/rooms?guests=${encodeURIComponent(d.guests)}&maxPrice=${encodeURIComponent(d.maxPrice)}&checkIn=${encodeURIComponent(d.checkIn)}&checkOut=${encodeURIComponent(d.checkOut)}`;
     });
   }
 
@@ -62,19 +77,26 @@
     }
     document.title = room.name + ' | StayEase Hotels';
     document.getElementById('roomTitle').textContent = room.name;
-    document.getElementById('roomSub').textContent = `${money(room.price)} per night · up to ${room.capacity} guests`;
+    document.getElementById('crumbName').textContent = room.name;
+    document.getElementById('roomHeader').style.backgroundImage = `url('${img(room.image, 1800)}')`;
+    document.getElementById('roomSub').textContent = `${money(room.price)} per night · up to ${room.capacity} guests · ${room.view}`;
     info.innerHTML = `
-      <div class="card-media" style="height:240px;font-size:6rem">${room.emoji}</div>
-      <h2>${esc(room.name)}</h2>
-      <p class="muted">${esc(room.desc)}</p>
-      <div class="grid grid-3" style="margin:20px 0">
-        <div><strong>Size</strong><br><span class="muted">${esc(room.size)}</span></div>
-        <div><strong>Beds</strong><br><span class="muted">${esc(room.bed)}</span></div>
-        <div><strong>View</strong><br><span class="muted">${esc(room.view)}</span></div>
+      <div class="gallery">
+        <img src="${img(room.image, 1100)}" alt="${esc(room.name)}">
+        ${(room.gallery || []).map((g) => `<img src="${img(g, 600)}" alt="${esc(room.name)} detail" loading="lazy">`).join('')}
       </div>
-      <h3>Room amenities</h3>
-      <ul class="list-check">${room.amenities.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
-      <p class="muted" style="margin-top:18px;font-size:.9rem">Prices exclude 16% tax. Free cancellation any time before check-in.</p>`;
+      <div class="card" style="margin-top:24px">
+        <h2 style="font-size:1.8rem">${esc(room.name)}</h2>
+        <p class="lead">${esc(room.desc)}</p>
+        <div class="grid grid-3 room-facts">
+          <div class="feature"><div class="icon-box">${icon('layout')}</div><div><h3>Size</h3><p>${esc(room.size)}</p></div></div>
+          <div class="feature"><div class="icon-box">${icon('bed')}</div><div><h3>Beds</h3><p>${esc(room.bed)}</p></div></div>
+          <div class="feature"><div class="icon-box">${icon('users')}</div><div><h3>Guests</h3><p>Up to ${room.capacity}</p></div></div>
+        </div>
+        <h3 style="margin-top:26px">Room amenities</h3>
+        <ul class="list-check amen">${room.amenities.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
+        <p class="muted" style="font-size:.9rem;margin:0">Prices exclude 16% tax. Free cancellation any time before check-in.</p>
+      </div>`;
 
     document.getElementById('guests').innerHTML = Array.from({ length: room.capacity }, (_, i) =>
       `<option value="${i + 1}">${i + 1} guest${i ? 's' : ''}</option>`).join('');
@@ -82,9 +104,9 @@
     const today = new Date();
     const tomorrow = new Date(today.getTime() + 86400000);
     inEl.min = isoDate(today);
-    inEl.value = isoDate(today);
+    inEl.value = param('checkIn') && param('checkIn') >= isoDate(today) ? param('checkIn') : isoDate(today);
     outEl.min = isoDate(tomorrow);
-    outEl.value = isoDate(new Date(today.getTime() + 2 * 86400000));
+    outEl.value = param('checkOut') && param('checkOut') > inEl.value ? param('checkOut') : isoDate(new Date(new Date(inEl.value + 'T00:00:00').getTime() + 2 * 86400000));
 
     let available = false;
     async function updateQuote() {
@@ -187,6 +209,11 @@
           <td><select data-booking="${esc(b.id)}">${statuses.map((s) =>
             `<option${s === b.status ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
         </tr>`).join('') : '<tr><td colspan="6" class="empty">No bookings yet.</td></tr>';
+      const tables = await api.get('/api/admin/tables', headers);
+      document.getElementById('tablesBody').innerHTML = tables.length ? tables.map((t) => `
+        <tr><td><strong>${esc(t.id)}</strong></td><td>${esc(t.name)}<br><span class="muted">${esc(t.phone)}</span></td>
+        <td>${esc(t.restaurant)}</td><td>${fmtDate(t.date)} · ${esc(t.time)}</td><td>${t.people}</td><td>${esc(t.notes) || '-'}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="empty">No table reservations yet.</td></tr>';
     });
     document.getElementById('bookingsBody').addEventListener('change', async (e) => {
       const sel = e.target.closest('[data-booking]');
@@ -199,8 +226,18 @@
     });
   }
 
+  function initDining() {
+    const d = document.getElementById('tDate');
+    d.min = isoDate(new Date()); d.value = isoDate(new Date());
+    handleForm(document.getElementById('tableForm'), async (data, form) => {
+      const t = await api.post('/api/table-reservations', data);
+      form.reset(); d.value = isoDate(new Date());
+      toast('Table request ' + t.id + ' received. We will call to confirm.');
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
-    const inits = { index: initHome, rooms: initRooms, room: initRoom, booking: initBooking, admin: initAdmin };
+    const inits = { index: initHome, rooms: initRooms, room: initRoom, booking: initBooking, admin: initAdmin, dining: initDining };
     const fn = inits[document.body.dataset.page];
     if (fn) fn();
   });
